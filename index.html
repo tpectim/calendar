@@ -1,0 +1,547 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVG 互動日曆 - 左右配置版</title>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --calendar-bg: #ffffff;
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --accent: #e74c3c;
+            --success-bg: #e8f5e9;
+            --success-border: #2ecc71;
+            /* 動態文字變數 */
+            --event-name: "行憲紀念日"; 
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 { 
+            color: var(--primary); 
+            margin-bottom: 30px; 
+            text-align: center;
+            width: 100%;
+        }
+
+        /* --- 版面配置核心 --- */
+        .container {
+            display: flex;
+            flex-direction: row; /* 強制左右排列 */
+            align-items: flex-start; /* 靠上對齊 */
+            justify-content: center;
+            gap: 30px;
+            width: 100%;
+            max-width: 1200px; /* 限制最大寬度 */
+        }
+
+        /* 左側欄位：設定 + 道具 */
+        .left-panel {
+            flex: 0 0 300px; /* 固定寬度 300px，不隨視窗縮放 */
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 右側欄位：月曆 */
+        .right-panel {
+            flex: 1; /* 自動填滿剩餘空間 */
+            width: 100%; /* 確保內容撐開 */
+            min-width: 0; /* 防止 Flex 子元素溢出 */
+        }
+
+        /* --- 元件樣式 --- */
+
+        /* 設定面板樣式 */
+        .settings-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #e0e0e0;
+        }
+
+        .settings-card h3 {
+            margin: 0 0 15px 0;
+            color: var(--secondary);
+            font-size: 1.1rem;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+        
+        .form-group label {
+            display: block;
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box; /* 確保 padding 不會撐大寬度 */
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+
+        .update-btn {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 5px;
+        }
+        .update-btn:hover { background-color: #1a252f; }
+
+        /* 遊戲道具區樣式 */
+        .game-tools-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .instruction {
+            margin-bottom: 15px;
+            color: #555;
+            font-size: 1rem;
+            line-height: 1.5;
+        }
+
+        .highlight-text {
+            color: var(--accent);
+            font-weight: bold;
+            font-size: 1.2rem;
+            display: block;
+            margin-top: 5px;
+        }
+
+        .draggable-item {
+            cursor: grab;
+            padding: 10px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 8px;
+            background: #fafafa;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .draggable-item:hover { border-color: var(--primary); }
+        .draggable-item:active { cursor: grabbing; transform: scale(0.98); }
+
+        /* 月曆區樣式 */
+        .calendar-wrapper {
+            background: var(--calendar-bg);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .calendar-header {
+            background: var(--primary);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            background: #ecf0f1;
+            padding: 12px 0;
+            text-align: center;
+            font-weight: bold;
+            color: #7f8c8d;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            padding: 15px;
+            gap: 8px;
+        }
+
+        .day {
+            aspect-ratio: 1.1; /* 讓格子稍微寬一點 */
+            border: 1px solid #eee;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: flex-start;
+            padding: 5px;
+            font-weight: bold;
+            color: #2c3e50;
+            position: relative;
+            background: white;
+            transition: all 0.2s;
+        }
+
+        /* 週末顏色 */
+        .day:nth-child(7n), .day:nth-child(7n+1) {
+            color: var(--accent);
+            background: #fffdfd;
+        }
+
+        .day.drag-over {
+            background-color: #d6eaf8;
+            border: 2px dashed #3498db;
+            transform: scale(1.05);
+            z-index: 5;
+        }
+
+        /* 打勾樣式 */
+        .day svg {
+            width: 100%;
+            height: auto;
+            margin-top: auto;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+        .day .checkmark-icon {
+            font-size: 2rem;
+            line-height: 1;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+            display: block;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 成功特效 */
+        .day.celebrate {
+            background-color: var(--success-bg);
+            border-color: var(--success-border);
+            overflow: visible;
+            z-index: 10;
+            box-shadow: 0 0 15px rgba(46, 204, 113, 0.4);
+        }
+
+        .day.celebrate::after {
+            content: var(--event-name);
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #27ae60;
+            color: white;
+            font-size: 0.8rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            white-space: nowrap;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+            animation: fadeInUp 0.5s forwards;
+            font-weight: normal;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translate(-50%, 10px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+
+        /* 錯誤特效 */
+        .day.error-shake {
+            animation: shake 0.4s ease-in-out;
+            background-color: #fce4ec !important;
+            border-color: #c0392b !important;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+
+        /* 動畫 */
+        .waving { animation: wave 2s infinite ease-in-out; transform-origin: left bottom; }
+        @keyframes wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(5deg); } }
+
+        .firework {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 0.5rem; aspect-ratio: 1;
+            background: transparent; border-radius: 50%; pointer-events: none; display: none;
+        }
+        .celebrate .firework { display: block; animation: firework 2s infinite; }
+        @keyframes firework {
+            0% { transform: translate(-50%, -50%); width: 0.5rem; opacity: 1; box-shadow: 0 0 0 transparent; }
+            50% { width: 0.5rem; opacity: 1; }
+            100% { width: 30rem; opacity: 0; box-shadow: -12rem -15rem 0 #f00, 12rem -15rem 0 #0f0, 15rem 5rem 0 #00f, -15rem 5rem 0 #ff0, 0rem -10rem 0 #f0f; }
+        }
+
+        /* RWD: 手機版改回上下排列 */
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+                align-items: center;
+            }
+            .left-panel {
+                flex: none;
+                width: 100%;
+                max-width: 400px;
+            }
+            .right-panel {
+                flex: none;
+                width: 100%;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1 id="page-title">📅 SVG 互動日曆</h1>
+
+    <div class="container">
+        
+        <div class="left-panel">
+            
+            <div class="settings-card">
+                <h3>⚙️ 日期設定</h3>
+                <div class="form-group">
+                    <label>年份：</label>
+                    <input type="number" id="in-year" value="2025">
+                </div>
+                <div class="form-group">
+                    <label>月份：</label>
+                    <input type="number" id="in-month" value="輸入月份" min="1" max="12">
+                </div>
+                <div class="form-group">
+                    <label>目標日期：</label>
+                    <input type="number" id="in-target" value="輸入日期" min="1" max="31">
+                </div>
+                <div class="form-group">
+                    <label>節日名稱：</label>
+                    <input type="text" id="in-name" value="輸入名稱">
+                </div>
+                <button class="update-btn" onclick="applySettings()">更新並重置</button>
+            </div>
+
+            <div class="game-tools-card">
+                <div class="instruction">
+                    請將下方打勾拖曳到<br>
+                    <span class="highlight-text" id="instruction-text">...</span>
+                </div>
+                
+                <div class="draggable-item" draggable="true" id="flag-source" style="font-size:4rem; display:flex; align-items:center; justify-content:center; min-height:80px;">
+                    ✅
+                </div>
+                <p style="margin-top:10px; margin-bottom:0; font-size:0.8rem; color:#999;">(拖曳打勾至正確日期)</p>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="calendar-wrapper">
+                <div class="calendar-header" id="calendar-title">2025 年 12 月</div>
+                <div class="weekdays">
+                    <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+                </div>
+                <div class="days" id="calendar-days">
+                    </div>
+            </div>
+        </div>
+
+    </div>
+
+    <audio id="success-audio" src="https://www.soundjay.com/misc/sounds/magic-chime-01.mp3"></audio>
+    <audio id="error-audio" src="https://www.soundjay.com/buttons/sounds/button-10.mp3"></audio>
+
+    <script>
+        // --- 變數與初始化 ---
+        let currentYear = 2025;
+        let currentMonth = 12; 
+        let targetDate = 25;
+        let eventName = "行憲紀念日";
+
+        const calendarGrid = document.getElementById('calendar-days');
+        const calendarTitle = document.getElementById('calendar-title');
+        const instructionText = document.getElementById('instruction-text');
+
+        // --- 1. 日曆生成邏輯 ---
+        function renderCalendar() {
+            calendarGrid.innerHTML = "";
+            calendarTitle.innerText = `${currentYear} 年 ${currentMonth} 月`;
+            document.documentElement.style.setProperty('--event-name', `"${eventName}"`);
+
+            // 計算該月第一天是星期幾
+            const firstDay = new Date(currentYear, currentMonth - 1, 1).getDay();
+            // 計算該月總天數
+            const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+
+            // 更新指示文字
+            let displayDate = targetDate;
+            let weekDayStr = "";
+            
+            if (targetDate > 0 && targetDate <= daysInMonth) {
+                const targetDayObj = new Date(currentYear, currentMonth - 1, targetDate);
+                const weekMap = ["日", "一", "二", "三", "四", "五", "六"];
+                weekDayStr = ` (週${weekMap[targetDayObj.getDay()]})`;
+            } else {
+                displayDate = "?";
+                weekDayStr = " (日期無效)";
+            }
+            
+            instructionText.innerHTML = `${currentMonth}月${displayDate}日${weekDayStr}<br>${eventName}`;
+
+            // 空白日
+            for (let i = 0; i < firstDay; i++) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.classList.add('day');
+                emptyDiv.style.background = 'transparent';
+                emptyDiv.style.border = 'none';
+                calendarGrid.appendChild(emptyDiv);
+            }
+
+            // 日期格
+            for (let i = 1; i <= daysInMonth; i++) {
+                const dayDiv = document.createElement('div');
+                dayDiv.classList.add('day');
+                dayDiv.innerText = i;
+                dayDiv.dataset.date = i; 
+
+                addDragDropListeners(dayDiv);
+                calendarGrid.appendChild(dayDiv);
+            }
+        }
+
+        // --- 2. 設定更新 ---
+        function applySettings() {
+            const y = parseInt(document.getElementById('in-year').value);
+            const m = parseInt(document.getElementById('in-month').value);
+            const d = parseInt(document.getElementById('in-target').value);
+            const name = document.getElementById('in-name').value;
+
+            if (m < 1 || m > 12) { alert("月份請輸入 1-12"); return; }
+            if (d < 1 || d > 31) { alert("日期請輸入正確範圍"); return; }
+
+            currentYear = y;
+            currentMonth = m;
+            targetDate = d;
+            eventName = name;
+
+            renderCalendar();
+            // 重置打勾透明度
+            document.getElementById('flag-source').style.opacity = '1';
+        }
+
+        // --- 3. 拖放邏輯 ---
+        const flagSource = document.getElementById('flag-source');
+        
+        flagSource.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('type', 'flag');
+            flagSource.style.opacity = '0.4';
+        });
+
+        flagSource.addEventListener('dragend', () => {
+            flagSource.style.opacity = '1';
+        });
+
+        function addDragDropListeners(dayElement) {
+            dayElement.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (!dayElement.classList.contains('celebrate')) {
+                   dayElement.classList.add('drag-over');
+                }
+            });
+
+            dayElement.addEventListener('dragleave', () => {
+                dayElement.classList.remove('drag-over');
+            });
+
+            dayElement.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dayElement.classList.remove('drag-over');
+
+                const type = e.dataTransfer.getData('type');
+                
+                if (type === 'flag') {
+                    if (dayElement.dataset.date == targetDate) {
+                        handleSuccess(dayElement);
+                    } else {
+                        handleError(dayElement);
+                    }
+                }
+            });
+        }
+
+        // --- 4. 成功與失敗效果 ---
+        function handleSuccess(targetDay) {
+            document.querySelectorAll('.day .checkmark-icon').forEach(el => el.remove());
+            document.querySelectorAll('.day.celebrate').forEach(el => el.classList.remove('celebrate'));
+            
+            const checkmark = document.createElement('span');
+            checkmark.className = 'checkmark-icon';
+            checkmark.textContent = '✅';
+            targetDay.appendChild(checkmark);
+
+            targetDay.classList.add('celebrate');
+            
+            if(!targetDay.querySelector('.firework')) {
+                const fireworkDiv = document.createElement('div');
+                fireworkDiv.className = 'firework';
+                targetDay.appendChild(fireworkDiv);
+            }
+
+            const audio = document.getElementById('success-audio');
+            audio.currentTime = 0;
+            audio.play().catch(e => console.log(e));
+        }
+
+        function handleError(targetDay) {
+            const audio = document.getElementById('error-audio');
+            audio.currentTime = 0;
+            audio.play().catch(e => console.log(e));
+
+            targetDay.classList.add('error-shake');
+            setTimeout(() => {
+                targetDay.classList.remove('error-shake');
+            }, 400);
+        }
+
+        // 初始化
+        renderCalendar();
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
